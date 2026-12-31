@@ -61,12 +61,21 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: "8.10.2"
+          gradle-version: "8.12"
 
       - name: Build .cs3 plugins and plugins.json
         run: |
           cd "$GITHUB_WORKSPACE/src"
-          gradle make makePluginsJson --no-daemon --stacktrace
+          set +e
+          gradle make makePluginsJson --no-daemon > /tmp/gradle.log 2>&1
+          STATUS=$?
+          set -e
+          cat /tmp/gradle.log
+          if [ "$STATUS" -ne 0 ]; then
+            echo "=== CONCISE ERROR SUMMARY ==="
+            grep -E "^(e: |FAILURE:|\* What went wrong:|> |Caused by:)" /tmp/gradle.log | head -n 40 || true
+            exit "$STATUS"
+          fi
           COUNT=0
           for f in $(find . -type f -path "*/build/*.cs3"); do
             cp "$f" "$GITHUB_WORKSPACE/builds/"
