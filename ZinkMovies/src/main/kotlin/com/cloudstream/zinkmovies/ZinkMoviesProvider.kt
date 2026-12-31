@@ -8,9 +8,9 @@ import org.jsoup.nodes.Element
 class ZinkMoviesProvider : MainAPI() {
     override var mainUrl = "https://new4.zinkmovies.casa"
     override var name = "ZinkMovies"
-    override var supportedTypes = setOf(TvType.Movie, TvType.TvSeries)
-    override var lang = "ta"
-    override bool hasMainPage = true
+    override val supportedTypes = setOf(TvType.Movie, TvType.TvSeries)
+    override val lang = "ta"
+    override val hasMainPage = true
 
     private val cfInterceptor by lazy { CloudflareKiller() }
 
@@ -23,23 +23,28 @@ class ZinkMoviesProvider : MainAPI() {
 
     override suspend fun getMainPage(page: Int, request: MainPageRequest): HomePageResponse {
         val url = if (page == 1) request.data else "${request.data}page/$page/"
-        val document = app.get(url, interceptor = cfInterceptor).document
-        val home = document.select("div.movies-grid a, .poster-card, article").mapNotNull { it.toSearchResult() }
-        return newHomePageResponse(request.name, home)
+        val doc = app.get(url, interceptor = cfInterceptor).document
+        val homeList = doc.select("a[href*='zinkmovies.casa']").mapNotNull { element ->
+            toSearchResult(element)
+        }.distinctBy { it.url }
+
+        return newHomePageResponse(request.name, homeList)
     }
 
-    private fun Element.toSearchResult(): SearchResponse? {
-        val titleStr = this.attr("title").ifEmpty { this.selectFirst(".poster-title, h2, h3")?.text() } ?: return null
-        val href = fixUrl(this.attr("href"))
-        val posterUrl = fixUrl(this.selectFirst("img")?.attr("data-lazy-src") ?: this.selectFirst("img")?.attr("src"))
-        val isTv = titleStr.contains("Series" , ignoreCase = true) || titleStr.contains("Season" , ignoreCase = true)
+    private fun toSearchResult(element: Element): SearchResponse? {
+        val href = element.attr("href") ?: return null
+        if (!href.contains("zinkmovies.casa") || href.endsWith("/") && href.count { it == '/' } <= 3) return null
+        val titleElement = element.selectFirst(".poster-title, img") ?: return null
+        val title = titleElement.attr("alt").ifEmpty { titleElement.text() }
+        if (title.isBlank()) return null
+        val posterUrl = fixUrlNull(element.selectFirst("img")?.attr("data-lazy-src") ?: element.selectFirst("img")?.attr("src"))
 
-        return if (isTv) {
-            newTvSeriesSearchResponse(titleStr, href, TvType.TvSeries) {
+        return if (title.contains("Season", true) || title.contains("Series", true)) {
+            newTvSeriesSearchResponse(title, href, TvType.TvSeries) {
                 this.posterUrl = posterUrl
             }
         } else {
-            newMovieSearchResponse(titleStr, href, TvType.Movie) {
+            newMovieSearchResponse(title, href, TvType.Movie) {
                 this.posterUrl = posterUrl
             }
         }
@@ -47,33 +52,26 @@ class ZinkMoviesProvider : MainAPI() {
 
     override suspend fun search(query: String): List<SearchResponse> {
         val searchUrl = "$mainUrl/?s=$query"
-        val document = app.get(searchUrl, interceptor = cfInterceptor).document
-        return document.select("div.movies-grid a, .poster-card, article").mapNotNull { it.toSearchResult() }
+        val doc = app.get(searchUrl, interceptor = cfInterceptor).document
+        return doc.select("a[href*='zinkmovies.casa']").mapNotNull { element ->
+            toSearchResult(element)
+        }.distinctBy { it.url }
     }
 
     override suspend fun load(url: String): LoadResponse? {
-        val document = app.get(url, interceptor = cfInterceptor).document
-        val title = document.selectFirst("h1.entry-title, h1, .hero-title")?.text()?.trim() ?: "No Title"
-        val poster = fixUrl(document.selectFirst("div.poster-image img, .entry-content img, .hero-image img")?.attr("src"))
-        val description = document.selectFirst(".entry-content, .hero-description")?.text()?.trim()
-        val isTv = title.contains("Series", ignoreCase = true) || title.contains("Season", ignoreCase = true)
+        val doc = app.get(url, interceptor = cfInterceptor).document
+        val title = doc.selectFirst("h1.hero-title, h1")?.text()?.trim() ?: "No Title"
+        val poster = fixUrlNull(doc.selectFirst(".hero-image img, .poster-image img")?.attr("src"))
+        val description = doc.selectFirst(".hero-description, .entry-content")?.text()?.trim()
+        val isSeries = title.contains("Season", true) || title.contains("Series", true)
 
-        val episodes = mutableListOf<Episode>()
-        document.select("a.btn, a[href*="hubcloud"], a[href*="gdrive"], a[href*="drive"]").forEach { link ->
-            val href = link.attr("href")
-            val name = link.text()
-            if (href.isNotEmpty()) {
-                episodes.add(Episode(data = href, name = name))
-            }
-        }
-
-        return if (isTv) {
-            newTvSeriesLoadResponse(title, url, TvType.TvSeries, episodes) {
+        return if (isSeries) {
+            newTvSeriesLoadResponse(title, url, TvType.TvSeries, listOf(newEpisode(url) { this.name = title })) {
                 this.posterUrl = poster
                 this.plot = description
             }
         } else {
-            newMovieLoadResponse(title, url, TvType.Movie, episodes.firstOrNull()?.data ?: url) {
+            newMovieLoadResponse(title, url, TvType.Movie, url) {
                 this.posterUrl = poster
                 this.plot = description
             }
@@ -81,7 +79,12 @@ class ZinkMoviesProvider : MainAPI() {
     }
 
     override suspend fun loadLinks(data: String, isCasting: Boolean, subtitleCallback: (SubtitleFile) -> Unit, callback: (ExtractorLink) -> Unit): Boolean {
-        loadExtractor(data, data, subtitleCallback, callback)
+        val doc = app.get(data, interceptor = cfInterceptor).document
+        val links = doc.select("a[href*='hubcloud'], a[href*='drive'], a[href*='download']")
+        for (link in links) {
+            val href = link.attr("href") ?: continue
+            loadExtractor(href, data, subtitleCallback, callback)
+        }
         return true
     }
 }
