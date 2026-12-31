@@ -1,0 +1,6 @@
+{
+  "name": "ZinkMovies",
+  "pluginClassName": "com.cloudstream.zinkmovies.ZinkMoviesPlugin",
+  "version": 1,
+  "requiresResources": false
+}
