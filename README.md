@@ -7,7 +7,7 @@ Download the latest Hollywood, Bollywood, Dual Audio Movies and Web Series in 48
 Open **Cloudstream 3 → Settings → Extensions → Add Repository** and paste:
 
 ```
-https://raw.githubusercontent.com/Kinguser1404/zinkmovies-cloudstream/builds/repo.json
+https://raw.githubusercontent.com/Kinguser1404/zinkmovies/builds/repo.json
 ```
 
 ## Automated Builds

@@ -36,7 +36,7 @@ subprojects {
     apply(plugin = "com.lagradost.cloudstream3.gradle")
 
     cloudstream {
-        setRepo(System.getenv("GITHUB_REPOSITORY") ?: "https://github.com/Kinguser1404/zinkmovies-cloudstream")
+        setRepo(System.getenv("GITHUB_REPOSITORY") ?: "Kinguser1404/zinkmovies")
         authors = listOf("Cloudstream Developer")
     }
 
@@ -67,11 +67,14 @@ subprojects {
     }
 
     dependencies {
+        val cloudstream by configurations
         val implementation by configurations
-        val apk by configurations
-        apk("com.lagradost:cloudstream3:pre-release")
-        implementation("org.jsoup:jsoup:1.18.1")
-        implementation("com.fasterxml.jackson.module:jackson-module-kotlin:2.16.1")
+        cloudstream("com.lagradost:cloudstream3:pre-release")
+        implementation(kotlin("stdlib"))
+        implementation("com.github.Blatzar:NiceHttp:0.4.11")
+        implementation("org.jsoup:jsoup:1.18.3")
+        // Keep Jackson at 2.13.1 for Android compatibility in Cloudstream 3
+        implementation("com.fasterxml.jackson.module:jackson-module-kotlin:2.13.1")
     }
 }
 

@@ -1,4 +1,4 @@
-rootProject.name = "zinkmovies-cloudstream"
+rootProject.name = "zinkmovies"
 
 // Automatically include every plugin folder containing a build.gradle.kts file
 File(rootDir, ".").listFiles()
