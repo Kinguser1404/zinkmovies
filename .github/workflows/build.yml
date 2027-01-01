@@ -73,7 +73,9 @@ jobs:
           cat /tmp/gradle.log
           if [ "$STATUS" -ne 0 ]; then
             echo "=== CONCISE ERROR SUMMARY ==="
-            grep -E "^(e: |FAILURE:|\* What went wrong:|> |Caused by:)" /tmp/gradle.log | head -n 40 || true
+            grep -E "^(e: |FAILURE:|\* What went wrong:|> |Caused by:)" /tmp/gradle.log | head -n 20 | while IFS= read -r line; do
+              echo "::error::$line"
+            done
             exit "$STATUS"
           fi
           COUNT=0

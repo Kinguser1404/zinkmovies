@@ -1,15 +1,14 @@
 package com.cloudstream.zinkmovies
-import com.lagradost.cloudstream3.MainPageRequest
 
-import com.cloudstream.cloudstream3.*
-import com.cloudstream.cloudstream3.utils.*
-import com.cloudstream.cloudstream3.network.CloudflareKiller
+import com.lagradost.cloudstream3.*
+import com.lagradost.cloudstream3.utils.*
+import com.lagradost.cloudstream3.network.CloudflareKiller
 import org.jsoup.nodes.Element
 
 class ZinkMoviesProvider : MainAPI() {
     override var mainUrl = "https://new4.zinkmovies.casa"
     override var name = "ZinkMovies"
-    override var lang = "ta"
+    override var lang = "en"
     override val hasMainPage = true
     override val supportedTypes = setOf(
         TvType.Movie,
@@ -21,63 +20,69 @@ class ZinkMoviesProvider : MainAPI() {
     override val mainPage = mainPageOf(
         "$mainUrl/category/hollywood/" to "Hollywood",
         "$mainUrl/category/netflix/" to "Netflix",
-        "$mainUrl/category/amzn-prime-video/" to "Amazon Prime",
-        "$mainUrl/category/18/" to "Adult++"
+        "$mainUrl/category/amzn-prime-video/" to "Amazon Prime"
     )
 
     override suspend fun getMainPage(page: Int, request: MainPageRequest): HomePageResponse? {
-        val url = if (page == 1) {
-            request.data
-        } else {
-            "${request.data}page/$page/"
-        }
-
+        val url = if (page == 1) request.data else "${request.data}page/$page/"
         val doc = app.get(url, interceptor = cfInterceptor).document
-        val items = doc.select("div.movies-grid a, div.poster-card").mapNotNull { it.toSearchResult() }
-
-        return newHomePageResponse(request.name, items)
+        val home = doc.select("a[href*='${mainUrl.replace("https://", "")}']").mapNotNull { it.toSearchResult() }
+        return newHomePageResponse(request.name, home)
     }
 
     private fun Element.toSearchResult(): SearchResponse? {
-        val titleElement = this.selectFirst("p.poster-title, img") ?: return null
-        val title = titleElement.attr("alt").ifEmpty { titleElement.text() }
-        val href = fixUrlNull(this.attr("href").ifEmpty { this.selectFirst("a")?.attr("href") ?: return null
+        val href = fixUrlNull(this.attr("href")) ?: return null
+        if (!href.contains(mainUrl)) return null
+        val titleElem = this.selectFirst(".poster-title") ?: this.selectFirst("img") ?: return null
+        val title = titleElem.attr("alt").ifEmpty { titleElem.text() }
+        if (title.isEmpty()) return null
         val posterUrl = fixUrlNull(this.selectFirst("img")?.attr("data-lazy-src") ?: this.selectFirst("img")?.attr("src"))
 
-        return newMovieSearchResponse(title, href, TvType.Movie) {
-            this.posterUrl = posterUrl
+        return if (title.contains("Series", true) || title.contains("Season", true)) {
+            newTvSeriesSearchResponse(title, href, TvType.TvSeries) {
+                this.posterUrl = posterUrl
+            }
+        } else {
+            newMovieSearchResponse(title, href, TvType.Movie) {
+                this.posterUrl = posterUrl
+            }
         }
     }
 
     override suspend fun search(query: String): List<SearchResponse>? {
         val url = "$mainUrl/?s=$query"
         val doc = app.get(url, interceptor = cfInterceptor).document
-        return doc.select("div.movies-grid a, div.poster-card").mapNotNull { it.toSearchResult() }
+        return doc.select("a[href*='${mainUrl.replace("https://", "")}']").mapNotNull { it.toSearchResult() }.distinctBy { it.url }
     }
 
     override suspend fun load(url: String): LoadResponse? {
         val doc = app.get(url, interceptor = cfInterceptor).document
+        val title = doc.selectFirst("h1, .entry-title, .hero-title")?.text()?.trim() ?: "No Title"
+        val poster = fixUrlNull(doc.selectFirst("img[data-lazy-src], img.attachment-post-thumbnail")?.attr("data-lazy-src") ?: doc.selectFirst("img")?.attr("src"))
+        val description = doc.selectFirst(".entry-content, .hero-description")?.text()?.trim()
+        val isSeries = title.contains("Season", true) || title.contains("Series", true)
 
-        val title = doc.selectFirst("h1.hero-title, h1")?.text()?.trim() ?: "No Title"
-        val poster = fixUrlNull(doc.selectFirst("div.hero-image img, .poster-image img")?.attr("src"))
-        val description = doc.selectFirst("div.hero-description, .entry-content")?.text()?.trim()
-        val tvType = if (title.contains("Series", true) || title.contains("Season", true)) TvType.TvSeries else TvType.Movie
-
-        val episodes = listOf(
-            newEpisode(url) {
-                this.name = "Full Movie / Episode"
-                this.season = 1
-                this.episode = 1
+        val episodes = mutableListOf<Episode>()
+        doc.select("a[href*='hubcloud'], a[href*='drive'], a.btn, .download-links a").forEachIndexed { index, element ->
+            val link = element.attr("href")
+            val epName = element.text().ifEmpty { "Link ${index + 1}" }
+            if (link.isNotEmpty()) {
+                episodes.add(
+                    newEpisode(link) {
+                        this.name = epName
+                        this.episode = index + 1
+                    }
+                )
             }
-        )
+        }
 
-        return if (tvType == TvType.TvSeries) {
+        return if (isSeries) {
             newTvSeriesLoadResponse(title, url, TvType.TvSeries, episodes) {
                 this.posterUrl = poster
                 this.plot = description
             }
         } else {
-            newMovieLoadResponse(title, url, TvType.Movie, url) {
+            newMovieLoadResponse(title, url, TvType.Movie, episodes) {
                 this.posterUrl = poster
                 this.plot = description
             }
@@ -90,15 +95,7 @@ class ZinkMoviesProvider : MainAPI() {
         subtitleCallback: (SubtitleFile) -> Unit,
         callback: (ExtractorLink) -> Unit
     ): Boolean {
-        val doc = app.get(data, interceptor = cfInterceptor).document
-
-        doc.select("a[href*='hubcloud'], a[href*='drive'], a.btn, a[href*='watch']").forEach { element ->
-            val link = element.attr("href")
-            if (link.isNotBlank()) {
-                loadExtractor(link, data, subtitleCallback, callback)
-            }
-        }
-
+        loadExtractor(data, data, subtitleCallback, callback)
         return true
     }
 }

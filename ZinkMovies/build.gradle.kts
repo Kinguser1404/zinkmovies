@@ -5,5 +5,5 @@ cloudstream {
     authors = listOf("Cloudstream Developer")
     status = 1
     tvTypes = listOf("Movie", "TvSeries")
-    language = "ta"
+    language = "en"
 }
