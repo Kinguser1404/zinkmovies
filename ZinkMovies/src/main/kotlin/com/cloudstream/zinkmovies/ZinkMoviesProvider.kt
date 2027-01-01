@@ -41,7 +41,7 @@ class ZinkMoviesProvider : MainAPI() {
     private fun Element.toSearchResult(): SearchResponse? {
         val titleElement = this.selectFirst("p.poster-title, img") ?: return null
         val title = titleElement.attr("alt").ifEmpty { titleElement.text() }
-        val href = fixUrlNull(this.attr("href").ifEmpty { this.selectFirst("a")?.attr("href") ?: return null })
+        val href = fixUrlNull(this.attr("href").ifEmpty { this.selectFirst("a")?.attr("href") ?: return null
         val posterUrl = fixUrlNull(this.selectFirst("img")?.attr("data-lazy-src") ?: this.selectFirst("img")?.attr("src"))
 
         return newMovieSearchResponse(title, href, TvType.Movie) {
