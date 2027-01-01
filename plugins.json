@@ -1,22 +1,22 @@
 [
-  {
-    "iconUrl": "https://new4.zinkmovies.casa/wp-content/uploads/2026/09/logo12.png",
-    "apiVersion": 1,
-    "repositoryUrl": "https://github.com/Kinguser1404/zinkmovies",
-    "fileSize": 0,
-    "status": 1,
-    "language": "en",
-    "authors": [
-      "Cloudstream Developer"
-    ],
-    "tvTypes": [
-      "Movie",
-      "TvSeries"
-    ],
-    "version": 1,
-    "internalName": "ZinkMovies",
-    "description": "Download the latest Hollywood, Bollywood, Dual Audio Movies and Web Series in 480p, 720p, 1080p, and 4K quality. Fast Google Drive, HubCloud, and direct download links.",
-    "url": "https://raw.githubusercontent.com/Kinguser1404/zinkmovies/builds/ZinkMovies.cs3",
-    "name": "ZinkMovies"
-  }
+    {
+        "fileHash": "sha256-9a713cde734585aa3f61f64409e6b67baa14b501c2238ca9c7caa44cb35410e3",
+        "apiVersion": 1,
+        "repositoryUrl": "https://github.com/Kinguser1404/zinkmovies",
+        "fileSize": 11384,
+        "status": 1,
+        "language": "en",
+        "authors": [
+            "Cloudstream Developer"
+        ],
+        "tvTypes": [
+            "Movie",
+            "TvSeries"
+        ],
+        "version": 1,
+        "internalName": "ZinkMovies",
+        "description": "Download the latest Hollywood, Bollywood, Dual Audio Movies and Web Series in 480p, 720p, 1080p, and 4K quality. Fast Google Drive, HubCloud, and direct download links.",
+        "url": "https://raw.githubusercontent.com/Kinguser1404/zinkmovies/builds/ZinkMovies.cs3",
+        "name": "ZinkMovies"
+    }
 ]
